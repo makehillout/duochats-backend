@@ -20,7 +20,6 @@ function getOnlineCount() {
 }
 
 io.on('connection', (socket) => {
-  console.log('Conectado:', socket.id);
   io.emit('online-count', getOnlineCount());
 
   socket.on('set-country', (country) => {
@@ -29,18 +28,14 @@ io.on('connection', (socket) => {
 
   socket.on('find-partner', () => {
     waiting = waiting.filter(id => id !== socket.id);
-
     if (waiting.length > 0) {
       const partnerId = waiting.shift();
       const partnerSocket = io.sockets.sockets.get(partnerId);
-
       if (partnerSocket) {
         pairs.set(socket.id, partnerId);
         pairs.set(partnerId, socket.id);
-
         const myCountry = users.get(socket.id)?.country || 'XX';
         const partnerCountry = users.get(partnerId)?.country || 'XX';
-
         socket.emit('partner-found', { country: partnerCountry });
         partnerSocket.emit('partner-found', { country: myCountry });
       } else {
@@ -53,14 +48,18 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('typing', () => {
+  socket.on('typing', (data) => {
     const partnerId = pairs.get(socket.id);
-    if (partnerId) io.to(partnerId).emit('partner-typing');
+    if (partnerId) {
+      io.to(partnerId).emit('partner-typing', { text: data?.text || '' });
+    }
   });
 
   socket.on('stop-typing', () => {
     const partnerId = pairs.get(socket.id);
-    if (partnerId) io.to(partnerId).emit('partner-stop-typing');
+    if (partnerId) {
+      io.to(partnerId).emit('partner-stop-typing');
+    }
   });
 
   socket.on('message', (data) => {
@@ -79,11 +78,9 @@ io.on('connection', (socket) => {
       if (partnerSocket) partnerSocket.emit('partner-left');
     }
     waiting = waiting.filter(id => id !== socket.id);
-    socket.emit('searching');
   });
 
   socket.on('disconnect', () => {
-    console.log('Desconectado:', socket.id);
     const partnerId = pairs.get(socket.id);
     if (partnerId) {
       pairs.delete(socket.id);
@@ -98,6 +95,5 @@ io.on('connection', (socket) => {
 });
 
 app.get('/', (req, res) => res.send('DuoChat Backend OK'));
-
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log('Puerto ' + PORT));
+server.listen(PORT, () => console.log('Port', PORT));
